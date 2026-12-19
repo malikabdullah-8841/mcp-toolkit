@@ -1,7 +1,7 @@
 {
   "name": "mcp-toolkit",
   "version": "0.1.0",
-  "description": "MCP server with safe, read-only tools for AI assistants: SQLite queries and allowlisted HTTP fetch",
+  "description": "MCP server with safe, read-only tools for AI assistants: SQLite queries, allowlisted HTTP fetch and sandboxed file access",
   "license": "MIT",
   "author": "Abdullah Malik",
   "type": "module",

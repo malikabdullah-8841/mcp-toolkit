@@ -1,5 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { createToolkitServer, type ToolkitServer } from "../src/server.js";
@@ -30,11 +33,13 @@ describe("MCP server", () => {
 
     const sqliteOnly = createToolkitServer(loadConfig({ MCP_SQLITE_PATH: sample.path }));
     const fetchOnly = createToolkitServer(loadConfig({ MCP_FETCH_ALLOW: "example.com" }));
+    const filesOnly = createToolkitServer(loadConfig({ MCP_FILES_ROOT: tmpdir() }));
     const none = createToolkitServer(loadConfig({}));
     expect(sqliteOnly.tools).toEqual(["sqlite_schema", "sqlite_query"]);
     expect(fetchOnly.tools).toEqual(["http_fetch"]);
+    expect(filesOnly.tools).toEqual(["files_list", "files_read", "files_search"]);
     expect(none.tools).toEqual([]);
-    await Promise.all([sqliteOnly.close(), fetchOnly.close(), none.close()]);
+    await Promise.all([sqliteOnly.close(), fetchOnly.close(), filesOnly.close(), none.close()]);
   });
 
   it("lists tools with read-only annotations", async () => {
@@ -89,5 +94,32 @@ describe("MCP server", () => {
     const blocked = await client.callTool({ name: "http_fetch", arguments: { url: "https://evil.net/" } });
     expect(blocked.isError).toBe(true);
     expect(text(blocked)).toMatch(/not on the allowlist/);
+  });
+
+  it("runs the file tools end to end and keeps the model inside the folder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mcp-toolkit-server-"));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(join(dir, "docs", "faq.md"), "Q: refunds?\nA: within 30 days\nQ: shipping?\n");
+    writeFileSync(join(dir, ".env"), "TOKEN=x\n");
+    const client = await connect(createToolkitServer(loadConfig({ MCP_FILES_ROOT: dir })));
+
+    const { tools } = await client.listTools();
+    for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
+
+    const listing = JSON.parse(text(await client.callTool({ name: "files_list", arguments: { recursive: true } })));
+    expect(listing.entries.map((e: { path: string }) => e.path)).toEqual(["docs", "docs/faq.md"]);
+
+    const read = await client.callTool({ name: "files_read", arguments: { path: "docs/faq.md", startLine: 2, maxLines: 1 } });
+    expect(read.isError).toBeFalsy();
+    expect(text(read)).toBe("docs/faq.md (lines 2-2 of 3)\n\nA: within 30 days");
+
+    const search = JSON.parse(text(await client.callTool({ name: "files_search", arguments: { query: "q:" } })));
+    expect(search.matches.map((m: { line: number }) => m.line)).toEqual([1, 3]);
+
+    for (const path of ["../etc/passwd", ".env"]) {
+      const blocked = await client.callTool({ name: "files_read", arguments: { path } });
+      expect(blocked.isError).toBe(true);
+    }
   });
 });

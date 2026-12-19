@@ -9,7 +9,16 @@ describe("loadConfig", () => {
       fetchAllow: [],
       fetchMaxBytes: 200_000,
       fetchTimeoutMs: 10_000,
+      filesRoot: undefined,
+      filesMaxBytes: 100_000,
+      filesMaxResults: 200,
     });
+  });
+
+  it("reads the file tool settings", () => {
+    const config = loadConfig({ MCP_FILES_ROOT: " ./docs ", MCP_FILES_MAX_BYTES: "5000", MCP_FILES_MAX_RESULTS: "20" });
+    expect(config).toMatchObject({ filesRoot: "./docs", filesMaxBytes: 5000, filesMaxResults: 20 });
+    expect(() => loadConfig({ MCP_FILES_MAX_RESULTS: "0" })).toThrow(/MCP_FILES_MAX_RESULTS/);
   });
 
   it("reads paths, allowlist and limits", () => {

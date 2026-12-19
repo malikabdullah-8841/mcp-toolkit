@@ -7,7 +7,7 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const toolkit = createToolkitServer(config);
   if (toolkit.tools.length === 0) {
-    console.error("mcp-toolkit: no tools enabled. Set MCP_SQLITE_PATH and/or MCP_FETCH_ALLOW.");
+    console.error("mcp-toolkit: no tools enabled. Set MCP_SQLITE_PATH, MCP_FETCH_ALLOW and/or MCP_FILES_ROOT.");
     process.exit(1);
   }
 

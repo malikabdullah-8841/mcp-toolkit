@@ -8,6 +8,10 @@ export interface Config {
   fetchAllow: string[];
   fetchMaxBytes: number;
   fetchTimeoutMs: number;
+  /** Folder the file tools may read; they are only registered when set. */
+  filesRoot?: string;
+  filesMaxBytes: number;
+  filesMaxResults: number;
 }
 
 export class ConfigError extends Error {
@@ -16,6 +20,7 @@ export class ConfigError extends Error {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const sqlitePath = env.MCP_SQLITE_PATH?.trim() || undefined;
+  const filesRoot = env.MCP_FILES_ROOT?.trim() || undefined;
   const fetchAllow = normalizeAllowlist((env.MCP_FETCH_ALLOW ?? "").split(","));
 
   for (const rule of fetchAllow) {
@@ -33,6 +38,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     fetchAllow,
     fetchMaxBytes: intFrom(env, "MCP_FETCH_MAX_BYTES", 200_000, 1_000, 5_000_000),
     fetchTimeoutMs: intFrom(env, "MCP_FETCH_TIMEOUT_MS", 10_000, 100, 60_000),
+    filesRoot,
+    filesMaxBytes: intFrom(env, "MCP_FILES_MAX_BYTES", 100_000, 1_000, 5_000_000),
+    filesMaxResults: intFrom(env, "MCP_FILES_MAX_RESULTS", 200, 1, 2_000),
   };
 }
 
